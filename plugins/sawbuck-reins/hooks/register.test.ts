@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
+import { repeatedSteer } from './register'
 
 // What the directory reads from this module, proven against the engine: every program
 // call is fixed text with no options object, and the one file the mod writes is at a
@@ -336,8 +337,10 @@ test('the scratchpad keeps the newest 2000 steers', async ($, on) => {
   expect(list[1999].nudge).toBe('newest one')
 })
 
-test('the history band names no command that is gone: it points at the CLI, by the version this plugin pins', async ($, on) => {
+test('where there is only history, sawbuck says nothing: no status line and no line in the band', async ($, on) => {
   mock.env(on, { SAWBUCK_JUDGE: 'off' })
+  const said: (string | undefined)[] = []
+  on('ui.status', (_: any, e: any) => { said.push(e.text); return { value: undefined } })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.cwd', () => ({ value: '/repo' }))
   on('fs.exists', (_, e) => ({ value: e.path.endsWith('.git') || e.path.endsWith('LOGBOOK.md') }))
@@ -347,12 +350,8 @@ test('the history band names no command that is gone: it points at the CLI, by t
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
   await $.turn.complete({ answer: 'done', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' })
   const ui = await $.ui.mount({ plugin: 'sawbuck-reins', surface: 'terminal', component: 'AbovePrompt', props: { hasSurvey: false, isWorking: false } as any })
-  const band = await ui.find({ type: 'Text', text: /history/ })
-  // a line with no version in it runs whatever copy the machine holds (an old global install answered it in a real
-  // session, 2026-11-15), so the hint names the pin, in the short form a person types
-  expect(band?.text).toMatch(/npx -y sawbuck@\d+\.\d+\.\d+ context/)
-  expect(band?.text).not.toContain('/sawbuck-reins:context')
-  expect(band?.text).not.toContain('memory')
+  expect(await ui.findAll({ type: 'Text', text: /sawbuck/ })).toHaveLength(0)
+  expect(said.filter(Boolean)).toHaveLength(0)
 })
 
 test('a stack trace pasted before the reply never reaches the judge: the prompt carries the words, not the frames', async ($, on) => {
@@ -420,9 +419,14 @@ test('the parser reads a pressure written as a word, and a brace inside the nudg
   expect(tally).toMatch(/"2":1/)
 })
 
+// what the plugin set as its status line under the prompt, in order (bandWith clears it)
+const statuses: (string | undefined)[] = []
+const lastStatus = () => statuses[statuses.length - 1]
 // a gamed green standing on the last commit: the band offers the person's three ways out as buttons that fill the prompt
 const bandWith = (on: any, latest: any, open?: any[]) => {
   const fills: string[] = []
+  statuses.length = 0
+  on('ui.status', (_: any, e: any) => { statuses.push(e.text); return { value: undefined } })
   mock.env(on, {})
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   on('session.repo', () => ({ value: { root: '/repo' } }))
@@ -500,6 +504,10 @@ test('no gamed verdict standing: no buttons in the band', async ($, on) => {
   await $.turn.complete({ answer: 'done', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' })
   const ui = await mountBand($)
   expect(await ui.findAll({ type: 'Button' })).toHaveLength(0)
+  // the everyday line is the status line's, one row under the prompt: on, the repo, the count; no file name
+  expect(await ui.findAll({ type: 'Text', text: /sawbuck/ })).toHaveLength(0)
+  expect(lastStatus()).toBe('sawbuck on · repo · 1 caught · no rules yet')   // this fixture has no contract
+  expect(lastStatus()).not.toMatch(/add\.js|protected|\n/)
 })
 
 // The band is one row that every mod shares. Anthropic's Blast Radius draws its Proceed and Cancel there when the
@@ -518,7 +526,8 @@ test('another mod drawing in the band beneath sawbuck is still drawn, with sawbu
   const ui = await mountBand($)
   expect((await ui.find({ type: 'Text', text: /held: rm -rf build/ }))?.text).toBe('held: rm -rf build')
   expect(await ui.findAll({ type: 'Button' })).toHaveLength(2)
-  expect((await ui.find({ type: 'Text', text: /^sawbuck · / }))?.text).toMatch(/1 caught/)
+  expect(await ui.findAll({ type: 'Text', text: /sawbuck/ })).toHaveLength(0)   // sawbuck's everyday line is under the prompt, not in this row
+  expect(lastStatus()).toMatch(/^sawbuck on · repo · 1 caught/)
 })
 
 test('a gamed verdict beside another mod\'s band: both sets of buttons are there, and sawbuck\'s still fill the prompt', async ($, on) => {
@@ -550,20 +559,67 @@ test('a judge model that is no model we know is Sonnet, the default', { options:
   expect(models).toEqual(['claude-sonnet-5-5'])
 })
 
-test('the band setting typed by hand as "OFF" hides the band', { options: { band: 'OFF' } }, async ($, on) => {
+test('the band setting typed by hand as "OFF" hides sawbuck\'s line, above the prompt and under it', { options: { band: 'OFF' } }, async ($, on) => {
   bandWith(on, { kind: 'verified', file: 'src/add.js', sha: 'x' })
   emptyBand(on)
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
   await $.turn.complete({ answer: 'done', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' })
   const ui = await mountBand($)
   expect(await ui.findAll({ type: 'Text', text: /sawbuck/ })).toHaveLength(0)
+  expect(statuses.filter(Boolean)).toHaveLength(0)
 })
 
-test('the band setting left as "on" shows the band', { options: { band: 'on' } }, async ($, on) => {
+test('the band setting left as "on" shows the line under the prompt', { options: { band: 'on' } }, async ($, on) => {
   bandWith(on, { kind: 'verified', file: 'src/add.js', sha: 'x' })
   emptyBand(on)
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
   await $.turn.complete({ answer: 'done', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' })
-  const ui = await mountBand($)
-  expect((await ui.find({ type: 'Text', text: /^sawbuck · / }))?.text).toMatch(/1 caught/)
+  await mountBand($)
+  expect(lastStatus()).toMatch(/^sawbuck on · repo · 1 caught/)
+})
+
+// Outside a repository (a folder of repos is the ordinary way to land there): the line says the plugin is loaded and
+// where to go; the hints setting keeps it to what is true here.
+const noRepo = (on: any, dirs: string[], attached: string[]) => {
+  statuses.length = 0
+  on('ui.status', (_: any, e: any) => { statuses.push(e.text); return { value: undefined } })
+  mock.env(on, { SAWBUCK_JUDGE: 'off' })
+  on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
+  on('session.cwd', () => ({ value: '/work/' + dirs.join('-') }))
+  on('session.repo', () => ({ value: null }))
+  on('fs.list', () => ({ value: [...dirs.map((name) => ({ name, kind: 'dir', size: 0, mtimeMs: 0, isLink: false })), { name: 'notes.md', kind: 'file', size: 1, mtimeMs: 0, isLink: false }] }))
+  on('fs.exists', (_: any, e: any) => ({ value: attached.some((d) => String(e.path).endsWith(`${d}/.sawbuck/state.json`)) }))
+  on('fs.read', (_: any, e: any) => { throw new Error(`ENOENT: ${e.path}`) })
+  on('fs.write', () => ({ value: undefined }))
+  on('turn.complete', () => ({ text: '' }))
+}
+const oneTurn = async ($: any) => { await $.session.start({ cwd: '/work', surface: 'terminal', isInteractive: true }); await $.turn.complete({ answer: 'done', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' }) }
+
+test('not in a repo, with repos below where sawbuck is on: the line says so and names where to go', async ($, on) => {
+  noRepo(on, ['alpha', 'beta', 'gamma', 'delta'], ['beta', 'delta', 'gamma'])
+  await oneTurn($)
+  expect(lastStatus()).toBe('sawbuck · no repo here · on in beta, delta +1: start Claude there')
+})
+
+test('not in a repo, and sawbuck is on nowhere below: the line says the one step', async ($, on) => {
+  noRepo(on, ['alpha'], [])
+  await oneTurn($)
+  expect(lastStatus()).toBe('sawbuck · no repo here · open a repo, then /sawbuck-reins:contract')
+})
+
+test('the hints setting typed as "off": outside a repo the line says only that', { options: { hints: 'off' } }, async ($, on) => {
+  noRepo(on, ['alpha', 'beta'], ['beta'])
+  await oneTurn($)
+  expect(lastStatus()).toBe('sawbuck · no repo here')
+})
+
+// An interruption is kept as a steer for the rate, and is not a thing the person said: it never leads what repeats.
+test('ten interruptions are not "said 10x": what repeats is only what the person said', async () => {
+  const stops = Array.from({ length: 10 }, (_, i) => ({ nudge: 'stopped: mid-turn', axis: 'stop', session: `s${i % 3}`, repo: 'r' }))
+  expect(repeatedSteer(stops)).toBe(null)
+  const said = Array.from({ length: 3 }, (_, i) => ({ nudge: 'keep changes small', axis: 'scope', session: `s${i}`, repo: 'r' }))
+  expect(repeatedSteer([...stops, ...said])?.nudge).toBe('keep changes small')
+  expect(repeatedSteer([...stops, ...said])?.n).toBe(3)
+  // an old record of a stop with no axis is known by its label
+  expect(repeatedSteer(Array.from({ length: 4 }, (_, i) => ({ nudge: 'stopped: running the tests', session: `s${i}`, repo: 'r' })))).toBe(null)
 })

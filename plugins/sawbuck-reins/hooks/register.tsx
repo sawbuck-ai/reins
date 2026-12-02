@@ -127,10 +127,15 @@ const MAX_STEERS = 2000
 const SID = Date.now().toString(36)
 const STOP = new Set(['the', 'a', 'an', 'to', 'of', 'and', 'or', 'it', 'this', 'that', 'do', 'not', 'dont', 'use', 'be', 'in', 'on', 'for', 'with', 'is', 'are', 'your', 'you'])
 const steerKey = (n: string) => String(n).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter((w) => w && !STOP.has(w)).slice(0, 3).sort().join(' ')
-// the most repeated steer worth a look: at least 3 times, in at least 2 sessions
-function repeatedSteer(list: any[]): { key: string; nudge: string; n: number; repos: number } | null {
+// the most repeated steer worth a look: at least 3 times, in at least 2 sessions.
+// An interruption is kept as a steer (axis "stop", "stopped: <what the agent was doing>", or "stopped: mid-turn" when
+// that is not known) so it counts in the rate. It is not something the person SAID: ten stops for ten reasons shared
+// one label and read "said 10x: stopped: mid-turn" (the owner, 2026-12-01). They are left out of what repeats.
+export const isStop = (e: any) => !!e && (e.axis === 'stop' || /^stopped:/.test(String(e.nudge || '')))
+export function repeatedSteer(list: any[]): { key: string; nudge: string; n: number; repos: number } | null {
   const g = new Map<string, any>()
   for (const e of list) {
+    if (isStop(e)) continue
     const key = steerKey(e.nudge); if (!key) continue
     const x = g.get(key) || { key, nudge: e.nudge, n: 0, sessions: new Set(), repos: new Set() }
     x.n++; x.sessions.add(e.session); x.repos.add(e.repo || 'no repo'); g.set(key, x)
@@ -292,6 +297,23 @@ async function repoName($: any): Promise<string | null> {
   } catch { return '' }
 }
 
+// Outside a repository: the folders just below that hold one where Sawbuck is on, so the line can say where to go
+// (a session started in a folder of repos is the ordinary way to land here). Looked up once a session: a listing and
+// one existence check a folder, 60 folders at most, no shell. null where the listing cannot be had.
+let nearCache: { on: string[] } | null | undefined, nearAt: string | undefined
+async function nearby($: any): Promise<{ on: string[] } | null> {
+  let cwd = ''; try { cwd = String(await $.session.cwd()) } catch { /* no cwd to name: one lookup */ }
+  if (nearCache !== undefined && nearAt === cwd) return nearCache
+  nearAt = cwd
+  try {
+    const dirs = (await $.fs.list()).filter((x: any) => x && x.kind === 'dir' && !String(x.name).startsWith('.')).map((x: any) => String(x.name)).sort().slice(0, 60)
+    const on: string[] = []
+    for (const d of dirs) { try { if (await $.fs.exists(`${d}/.sawbuck/state.json`)) on.push(d) } catch { /* not readable: not counted */ } }
+    nearCache = { on }
+  } catch { nearCache = null }
+  return nearCache
+}
+
 // Read the session repo's sawbuck status. Fast: file reads only, never shells, never blocks.
 // Every path is fixed text relative to the session's working directory.
 // null = not a sawbuck-relevant repo (hide the band).
@@ -304,7 +326,7 @@ async function readSummary($: any): Promise<Summary | null> {
     // Outside a git repository nothing can be checked, so nothing is gathered: say so and stop, even
     // where an old version left a .sawbuck behind. No judge, no model call, no file.
     const repo = await repoName($)
-    if (repo === null) return { caught: 0, latest: null, armed: false, active: false, mem: false, last: '', steer: null, signed: false, noRepo: true, repo: '', repeat: await repeatLine($) }
+    if (repo === null) return { caught: 0, latest: null, armed: false, active: false, mem: false, last: '', steer: null, signed: false, noRepo: true, repo: '', repeat: await repeatLine($), near: await nearby($) }
     const active = await attachedHere($)
     const armed = (await present($, 'promptwheel.config.json')) || (await present($, 'package.json'))
     // memory-only: logbook history is here, but no check contract (history recall without the gate)
@@ -356,6 +378,36 @@ async function readSummary($: any): Promise<Summary | null> {
 // offer to sign it after doing the work. Decided in prompt.compose, which runs before prompt.submit, and kept for
 // that session so the prompt stays stable. Nothing is written or run without the person's yes. Asked-already lives
 // in $.store, per directory, outside the repo.
+// The everyday line is one short entry in the status line UNDER the prompt, beside Claude's own (the owner, 2026-12-01:
+// the line above the prompt had grown to two rows, with a file name in it). It says Sawbuck is on, where, how many it
+// has caught and the steering rate: enough to see it working, nothing to read. Outside a repo it says so and where to
+// go (the `hints` setting turns the where-to-go off); where there is only history, it says nothing. The band above the prompt is kept for the one moment a person has to decide.
+export function statusText(s: Summary | null, hints = true): string | undefined {
+  if (!s) return undefined
+  // not in a repository: say so (the plugin is loaded), and where to go unless the hints are off
+  if (s.noRepo) {
+    if (!hints) return 'sawbuck · no repo here'
+    const on = (s.near && s.near.on) || []
+    if (on.length) return `sawbuck · no repo here · on in ${on.slice(0, 2).join(', ')}${on.length > 2 ? ` +${on.length - 2}` : ''}: start Claude there`
+    return 'sawbuck · no repo here · open a repo, then /sawbuck-reins:contract'
+  }
+  const at = s.repo ? ' · ' + s.repo : ''
+  if (s.active) return `sawbuck on${at}${s.caught > 0 ? ` · ${s.caught} caught` : ''}${s.steer != null ? ` · steer ${s.steer}%` : ''}${s.signed ? '' : ' · no rules yet'}`
+  if (s.armed) return hints ? `sawbuck${at} · one step: /sawbuck-reins:contract` : `sawbuck${at} · not set up`
+  return undefined
+}
+async function lineOff($: any, options: any): Promise<boolean> {
+  if (saysOff(setting(options, 'band'))) return true
+  try {
+    const bv = await $.env.get('SAWBUCK_BAND')
+    const v = bv == null ? '' : String(bv).trim().toLowerCase()
+    return v === 'off' || v === '0' || v === 'false' || v === 'none'
+  } catch { return false }   // $.env is best-effort; default to showing the line
+}
+async function showStatus($: any, options: any, s: Summary | null) {
+  try { $.ui.status((await lineOff($, options)) ? undefined : statusText(s, !saysOff(setting(options, 'hints')))) } catch { /* a surface with no status line */ }
+}
+
 const OFFER = "Sawbuck is installed and this repository has no rules yet. Do the person's request first and in full. Then end your reply with one short line of your own offering to add them, saying it writes a rule to AGENTS.md, sets protected paths in promptwheel.config.json, and checks each turn, and ask yes or no. Offer once, at the end of your first reply, and do not raise it again. If you are a subagent, ignore this. Only if they say yes, invoke the sawbuck-reins:contract skill. Never do it without that yes."
 let offerDecided = false, offering = false
 async function decideOffer($: any): Promise<void> {
@@ -384,6 +436,7 @@ export const register: Register = (on, options) => {
     try {
       const s = await readSummary($)
       await update($, summaryAtom, () => s)
+      await showStatus($, options, s)
       // native judge: the steer is the user's REPLY, which only exists here (turn.complete
       // has no reply yet). Score the pair stashed on the previous turn.complete, in the
       // background - never blocks the prompt. pendingAnswer is only set in native mode.
@@ -407,6 +460,7 @@ export const register: Register = (on, options) => {
     try {
       const s = await readSummary($)
       await update($, summaryAtom, () => s)
+      await showStatus($, options, s)
       // live watcher, where sawbuck is attached (.sawbuck/state.json exists) and outside any repo, where only the
       // scratchpad records it. Skip aborted turns and subagent turns (score the main thread only).
       // an interruption is the hardest steer there is, and it never reaches the judge: the person stopped the agent
@@ -435,15 +489,8 @@ export const register: Register = (on, options) => {
     if (e.props.hasSurvey || s === null) {
       return next(e)
     }
-    // opt out of the above-prompt band (e.g. you show sawbuck in your own statusline instead).
-    // Primary switch is the `band` userConfig (reliable, applies on reload, no restart); the
-    // SAWBUCK_BAND env is a no-config fallback.
-    if (saysOff(setting(options, 'band'))) return next(e)
-    try {
-      const bv = await $.env.get('SAWBUCK_BAND')
-      const v = bv == null ? '' : String(bv).trim().toLowerCase()
-      if (v === 'off' || v === '0' || v === 'false' || v === 'none') return next(e)
-    } catch { /* $.env is best-effort; default to showing the band */ }
+    // the setting that turns Sawbuck's line off (`band`, or SAWBUCK_BAND) turns this off too
+    if (await lineOff($, options)) return next(e)
 
     const { Box, Text } = $.ui.resolve(e)
     // The band is one row that every mod shares. Sawbuck adds its line under what is beneath (another mod's band, or the
@@ -452,16 +499,6 @@ export const register: Register = (on, options) => {
     // after ten minutes with no answer.
     const beneath = await next(e)
     const under = (line: any) => <Box flexDirection="column">{beneath}{line}</Box>
-    if (s.noRepo) {
-      return under(
-        <Box>
-          <Text dimColor>sawbuck · no repo here{s.repeat ? ' · ' + s.repeat : ''}</Text>
-        </Box>
-      )
-    }
-    const icon = ({ verified: '✓', gamed: '🚩', regression: '✗', inconclusive: '≈', allowed: '✎' } as Record<string, string>)[s.last] || ''
-    // the steer segment reads the RECENT rate; the % carries the detail
-    const steerSeg = s.steer != null ? ` · steer ${s.steer}%` : ''
     const at = s.repo ? s.repo + ' · ' : ''
 
     // a gamed green on the last commit, or one an earlier turn left open: the person decides, so the band offers the three ways out as buttons.
@@ -486,33 +523,7 @@ export const register: Register = (on, options) => {
         </Box>
       )
     }
-    if (s.caught > 0) {
-      return under(
-        <Box>
-          <Text color="yellow" weight="bold">sawbuck · {at}{s.caught} caught</Text>
-          {s.latest ? <Text dimColor> · {s.latest.kind} on {s.latest.file}</Text> : null}
-          {steerSeg ? <Text dimColor>{steerSeg}</Text> : null}
-        </Box>
-      )
-    }
-    if (s.active) {
-      return under(
-        <Box>
-          <Text dimColor>sawbuck · {at}watching{icon ? ' · ' + icon : ''}{steerSeg}{s.repeat ? ' · ' + s.repeat : ''}{s.signed ? '' : ' · /sawbuck-reins:contract to add rules'}</Text>
-        </Box>
-      )
-    }
-    if (s.armed) {
-      return under(
-        <Box>
-          <Text dimColor>sawbuck · {at}one step: /sawbuck-reins:contract</Text>
-        </Box>
-      )
-    }
-    return under(
-      <Box>
-        <Text dimColor>sawbuck · history · {SB_PIN} context</Text>
-      </Box>
-    )
+    // every other state is the status line's (statusText): the band adds nothing
+    return beneath
   })
 }
