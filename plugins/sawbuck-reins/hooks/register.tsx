@@ -131,7 +131,8 @@ const steerKey = (n: string) => String(n).toLowerCase().replace(/[^a-z0-9 ]+/g, 
 // An interruption is kept as a steer (axis "stop", "stopped: <what the agent was doing>", or "stopped: mid-turn" when
 // that is not known) so it counts in the rate. It is not something the person SAID: ten stops for ten reasons shared
 // one label and read "said 10x: stopped: mid-turn" (the owner, 2026-12-01). They are left out of what repeats.
-export const isStop = (e: any) => !!e && (e.axis === 'stop' || /^stopped:/.test(String(e.nudge || '')))
+// (a steer the person typed that begins "stopped:" has its own axis and stays a thing they said: the CLI reads it the same)
+export const isStop = (e: any) => !!e && (e.axis === 'stop' || (!e.axis && /^stopped:/.test(String(e.nudge || ''))))
 export function repeatedSteer(list: any[]): { key: string; nudge: string; n: number; repos: number } | null {
   const g = new Map<string, any>()
   for (const e of list) {

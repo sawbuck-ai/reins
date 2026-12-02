@@ -620,6 +620,8 @@ test('ten interruptions are not "said 10x": what repeats is only what the person
   const said = Array.from({ length: 3 }, (_, i) => ({ nudge: 'keep changes small', axis: 'scope', session: `s${i}`, repo: 'r' }))
   expect(repeatedSteer([...stops, ...said])?.nudge).toBe('keep changes small')
   expect(repeatedSteer([...stops, ...said])?.n).toBe(3)
+  // a steer the person typed that begins "stopped:" is theirs: it repeats
+  expect(repeatedSteer([...stops, ...Array.from({ length: 3 }, (_, i) => ({ nudge: 'stopped: using the old API, use v2', axis: 'approach', session: `s${i}`, repo: 'r' }))])?.nudge).toBe('stopped: using the old API, use v2')
   // an old record of a stop with no axis is known by its label
   expect(repeatedSteer(Array.from({ length: 4 }, (_, i) => ({ nudge: 'stopped: running the tests', session: `s${i}`, repo: 'r' })))).toBe(null)
 })
