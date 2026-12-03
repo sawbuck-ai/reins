@@ -20,8 +20,8 @@ Claude Code:
 /plugin install sawbuck-reins@sawbuck
 ```
 
-Run `claude update` first. The plugin installs on Claude Code 2.1.100 (April 2026) or newer. The band above the
-prompt needs 2.1.299 or newer (October 2026). On an older one the plugin installs without the band.
+Run `claude update` first. The plugin installs on Claude Code 2.1.100 (April 2026) or newer. The line under the
+prompt needs 2.1.299 or newer (October 2026), as do the three buttons. On an older one the plugin installs without them.
 
 If a command answers `No matching version found for sawbuck@...`, the plugin is 0.5.64 or older and this machine ran
 an earlier Sawbuck. Those commands told npm not to look for new versions. Update the plugin: in a terminal, run
@@ -29,7 +29,7 @@ an earlier Sawbuck. Those commands told npm not to look for new versions. Update
 again (for the commands-only edition, 0.1.11 or older: `claude plugin update sawbuck@sawbuck`). Or run
 `npx -y sawbuck@latest --version` once in a terminal.
 
-Codex (untested: the plugin installs, but it has not been run end to end; the band and slash commands are Claude Code only):
+Codex (untested: the plugin installs, but it has not been run end to end; the line under the prompt and the slash commands are Claude Code only):
 
 ```
 codex plugin marketplace add sawbuck-ai/reins
@@ -56,8 +56,8 @@ codex plugin add sawbuck-reins@sawbuck
   `/sawbuck-reins:contract` gives the repo its rules and wires the Stop hook (protected paths every turn, re-proof every commit).
   The rest is the CLI: `npx sawbuck context` shows the ranked history for the files you touch, `npx sawbuck debt`
   lists the suppression debt still live in HEAD.
-- **A guide band** above the prompt (Claude Code): `watching`, `N caught`, and the last verdict,
-  read from the repo's local `.sawbuck/` record each turn. It never blocks a prompt.
+- **One line under the prompt** (Claude Code): `sawbuck on`, the repo, how many it has caught, and your steering
+  rate, read from the repo's local `.sawbuck/` record each turn. It never blocks a prompt.
 - **`/sawbuck-reins:status`** shows what it caught, the debt, and what you keep telling the agent.
 - **Two skills** (Claude Code, and Codex untested): `sawbuck-check`, verify that a win was earned in the source
   and not by editing a test, grader, or config; and `reins-steering`, read how much you have been

@@ -2,8 +2,8 @@
 
 Sawbuck in Claude Code, one install. It proves each green was earned in the source and not by editing
 the test, keeps what git threw away and shows it when a file comes up again, and writes down the rules
-you keep telling your agent: six slash commands and a guide band above the
-prompt, without leaving the session or touching the CLI. The band
+you keep telling your agent: six slash commands and one line under the
+prompt, without leaving the session or touching the CLI. The line
 and the steering judge are a mod (a hooks module); the commands are plain plugin commands that
 Claude runs through its own Bash tool. The mod itself runs no program.
 
@@ -16,8 +16,8 @@ Claude runs through its own Bash tool. The mod itself runs no program.
 
 (`sawbuck` is the marketplace name defined in `.claude-plugin/marketplace.json`.)
 
-Run `claude update` first. The plugin installs on Claude Code 2.1.100 (April 2026) or newer. The band above the
-prompt needs 2.1.299 or newer (October 2026). On an older one the plugin installs without the band.
+Run `claude update` first. The plugin installs on Claude Code 2.1.100 (April 2026) or newer. The line under the
+prompt needs 2.1.299 or newer (October 2026), as do the three buttons. On an older one the plugin installs without them.
 
 If a command answers `No matching version found for sawbuck@...`, the plugin is 0.5.64 or older and this machine ran
 an earlier Sawbuck. Those commands told npm not to look for new versions. Update the plugin: in a terminal, run
@@ -30,7 +30,7 @@ version.
 `npm i -g sawbuck@latest` updates it. From Sawbuck 0.1.73 on you are told when that copy is older than the one
 watching your repo.
 
-Claude Code asks three things on install: a **scope** (choose **user** so the band follows you across your repos), the **guide band** (on by default; set it off if you show sawbuck in your own statusline instead, the judge still runs), and the **steering judge** (it defaults to a zero-setup `native` one, a small Claude call per scored turn on your own plan; turn it off, or score with the reins CLI instead, see below). Each setting is a word you type: `on` or `off` for the band, `native` or `off` for the judge, and `sonnet`, `haiku` or `opus` for the judge's model. A word it does not know means the default.
+Claude Code asks three things on install: a **scope** (choose **user** so the line follows you across your repos), the **Sawbuck line** (on by default; off hides it, and the judge still runs), **where to go** (on by default), and the **steering judge** (it defaults to a zero-setup `native` one, a small Claude call per scored turn on your own plan; turn it off, or score with the reins CLI instead, see below). Each setting is a word you type: `on` or `off` for the band, `native` or `off` for the judge, and `sonnet`, `haiku` or `opus` for the judge's model. A word it does not know means the default.
 
 ## Getting started
 
@@ -38,15 +38,14 @@ You don't need to remember a command. The first time you use Claude Code in a gi
 
 Plain setup writes the rule and protected paths. `npx --fetch-retries=0 --fetch-timeout=10000 -y sawbuck@0.2.13 contract --full` adds supply-chain guards, a repo lock and a CI check, starting as notes; add `--strict` to block.
 
-Outside a git repository there is nothing to check, so the band reads `no repo here` and no file is written. The steer judge still runs there unless `judge` is off, keeping your corrections in the plugin store on this machine.
+Outside a git repository there is nothing to check, so the line reads `sawbuck · no repo here`, names the repos below where Sawbuck is on, and no file is written. The steer judge still runs there unless `judge` is off, keeping your corrections in the plugin store on this machine.
 
 ## What you get
 
-- **A guide band** above the prompt, read from the repo's local `.sawbuck/` record each turn:
-  a quiet `sawbuck · watching` (with the last verdict, `✓` verified / `🚩` gamed) when armed,
-  `sawbuck · one step: /sawbuck-reins:contract` when the repo is checkable but not yet set up (that one command signs the repo and arms it), and a
-  bold `N caught` (with the latest item) when the check flags a regression or a faked, "gamed"
-  win. It never blocks your prompt and hides itself where Sawbuck is not relevant.
+- **One line under the prompt**, read from the repo's local `.sawbuck/` record each turn: `sawbuck on`, the repo, how
+  many it has caught, and your steering rate. `sawbuck · one step: /sawbuck-reins:contract` when the repo is checkable
+  but not yet set up. It never blocks your prompt. When a green on the last commit came from changing the test, three
+  buttons appear above the prompt (fix the source, put the test back, accept with a reason).
 - **Your rules and shape, on demand.** `/sawbuck-reins:rules` and `/sawbuck-reins:shape` read your history when you ask.
 
   **Your steering shape.** `/sawbuck-reins:shape` labels a sample of your messages once and draws what you push on: 11 spokes
@@ -66,7 +65,7 @@ Outside a git repository there is nothing to check, so the band reads `no repo h
   rules lost the test rule 4 of 10 times, and 0 of 20 with that line, in scenarios we wrote. Secret filtering is by pattern, so it can miss one: read `~/.sawbuck/rule-input.txt` first
   if your history might hold any.
 
-  **The live judge (on by default).** A live `steer X%` on the band: one classify call per turn through Claude Code's own model
+  **The live judge (on by default).** A live `steer X%` on the line: one classify call per turn through Claude Code's own model
   API, using Sonnet, on your own plan, in attached repos and outside any repo. Sonnet was picked by test: against a careful Opus
   reading of 200 real turns from one person, it scored kappa 0.66, Opus 0.70, Haiku 0.41. Set `judge` to `off` in `/plugin configure
   sawbuck-reins@sawbuck` to stop it. It also keeps a few-word summary of each steer in Claude Code's plugin store, shown by `sawbuck
@@ -94,7 +93,7 @@ deleted test, a changed config or a touched golden file reads as gamed, whatever
 ## What this plugin runs, writes, and sends (the full list)
 
 **Programs it runs.** The mod (`hooks/register.tsx`) runs none: it makes no process call of any
-kind. When a green on the last commit came from changing the test, the band above the prompt shows three
+kind. When a green on the last commit came from changing the test, the row above the prompt shows three
 buttons (fix the source, put the test back, accept with a reason); each puts a prompt in your prompt box and sends nothing. The slash commands in `commands/` are prompts; each tells Claude to run exact
 commands, `npx --fetch-retries=0 --fetch-timeout=10000 -y sawbuck@0.2.13 <contract|check|attach|rules|shape|status>` (`/sawbuck-reins:contract` runs `contract`, then `attach`), through
 Claude's own Bash tool, with `allowed-tools` pre-approving those exact strings and nothing else. Claude
@@ -106,8 +105,8 @@ Both need Node 18+ and npm on your PATH.
 you see it. The hold's questions (before an outward command, before `--allow`) are only yours if no other mod approves
 tool calls on your behalf.
 
-**Beside another mod's band.** The band above the prompt is one row that mods share. Sawbuck adds its line under
-another mod's band and takes nothing away, so a mod that draws buttons there keeps them. A mod that takes the whole row
+**Beside another mod's band.** The row above the prompt is one that mods share. Sawbuck draws there only when a test
+change needs your decision, under another mod's band, and takes nothing away, so a mod that draws buttons there keeps them. A mod that takes the whole row
 for itself can hide Sawbuck's line and its buttons; the three choices are still in the message Sawbuck sends.
 
 **Files it writes.** The mod writes one file: `.sawbuck/steer.json` (the steer tally, in `native`
@@ -139,7 +138,7 @@ taking the hooks out of it shows in no diff and the check cannot see it; `sawbuc
 receipt and says the hooks are gone. `sawbuck attach --shared` avoids it: the hooks go in a tracked
 `.claude/settings.json`, and a removal shows in git. The mod itself never edits build, start-up,
 settings or instructions files, and the only file it writes is that one steer tally, which nothing
-runs or obeys: the band and `sawbuck statusline` read it to show a percentage.
+runs or obeys: the line and `sawbuck statusline` read it to show a percentage.
 
 **What it sends, and where.** In the default `native` mode, one small classify call per turn through
 Claude Code's own model API (`$.model.complete`, requesting the Sonnet model id), on your own Claude
@@ -158,11 +157,11 @@ a model.
 
 **What each hook does.** The mod has four. `prompt.compose` adds the one-line offer, in a git repository with
 no rules, once per directory. `prompt.submit` scores the previous (agent answer, your
-reply) pair in the background and reads `.sawbuck/` to refresh the band; it never changes your
-prompt, and your prompt text goes nowhere but that bounded model call. What the band reads from
+reply) pair in the background and reads `.sawbuck/` to refresh the line; it never changes your
+prompt, and your prompt text goes nowhere but that bounded model call. What the line reads from
 `.sawbuck/` (`state.json`, `results.json`, `activity.jsonl`, `steer.json`) is shown to you in the
-band and is not sent anywhere. `turn.complete` stashes the agent's answer for that scoring.
-`ui.render` draws the band above the prompt. None of them block a turn. In a git repo with no contract the band names the one step and the offer adds its one line; otherwise they stay silent
+line and is not sent anywhere. `turn.complete` stashes the agent's answer for that scoring.
+`ui.status` sets the line under the prompt, and `ui.render` draws the three buttons above it when a test change needs your decision. None of them block a turn. In a git repo with no contract the line names the one step and the offer adds its one line; otherwise they stay silent
 in repos where Sawbuck is not attached. The mod registers no commands, tools, or agents; the six
 commands are files in `commands/`.
 
