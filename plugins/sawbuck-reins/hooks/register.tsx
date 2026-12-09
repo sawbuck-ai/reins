@@ -287,8 +287,9 @@ async function present($: any, path: string): Promise<boolean> {
 // In a git repository, from any folder of it? The engine knows; a build without $.session.repo keeps
 // the old behaviour.
 // Its folder name is what the band shows, so you can see which repo was detected: '' when the engine cannot say.
-// what the band says of it (the owner asked "what does said 6x mean", 2026-12-08; his words, chew C92, "Yes, as written")
-export const repeatText = (r: { n: number; nudge: string }): string => `you've asked ${r.n} times: ${r.nudge} · make it a rule? /sawbuck-reins:rules`
+// what the band says of it (the owner asked "what does said 6x mean", 2026-12-08: his words, chew C92, with the vocabulary
+// he decided on 2026-12-09, framework/VOCABULARY.md: "you said this 6 times")
+export const repeatText = (r: { n: number; nudge: string }): string => `you said this ${r.n} times: ${r.nudge} · make it a rule? /sawbuck-reins:rules`
 async function repeatLine($: any): Promise<string> {
   try { const r = repeatedSteer(((await $.store.get('steers')) as any[]) || []); return r ? repeatText(r) : '' } catch { return '' }
 }

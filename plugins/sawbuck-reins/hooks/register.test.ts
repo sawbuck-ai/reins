@@ -628,5 +628,5 @@ test('ten interruptions are not "said 10x": what repeats is only what the person
 
 // the owner asked "what does said 6x mean that is weird too" (2026-12-08); the words he chose (chew C92, "Yes, as written")
 test('the band says what a repeated steer is and the step for it', async () => {
-  expect(repeatText({ n: 6, nudge: 'keep going' })).toBe("you've asked 6 times: keep going · make it a rule? /sawbuck-reins:rules")
+  expect(repeatText({ n: 6, nudge: 'keep going' })).toBe('you said this 6 times: keep going · make it a rule? /sawbuck-reins:rules')
 })
