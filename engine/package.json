@@ -1,7 +1,7 @@
 {
   "name": "@sawbuck/reins",
   "version": "0.4.5",
-  "description": "Reins: measure how much you steer your AI coding agent. A per-turn steering-pressure judge over your session transcript, pluggable backend (Haiku / local ollama / any OpenAI-compatible). The LLM half of the reins steering layer; keeps sawbuck's core offline.",
+  "description": "Sawbuck's steering: how much you steer your coding agent, turn by turn, read from your session transcript, with a pluggable model (Haiku, local ollama, any OpenAI-compatible). Sawbuck's check stays offline.",
   "type": "module",
   "license": "Apache-2.0",
   "author": "CodeWheel",
