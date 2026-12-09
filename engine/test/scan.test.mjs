@@ -72,3 +72,20 @@ test("parse(): clean JSON, think-wrapped, and garbage", () => {
   assert.equal(parse("no json here"), null);
   assert.equal(parse('{"pressure":9}').pressure, 3);   // clamped to 0-3
 });
+
+// The ctxtree session's brief of 2026-12-08 (sawbuck-public 837fee26), shapes read from that machine's transcripts first: a
+// message the person types while the agent works is an attachment (queued_command, origin human), never a user row, and a
+// user row from another session (origin peer), a background notice, or a row a hook or the harness wrote is not the person's.
+test("pairs(): reads what the person typed while the agent worked, and leaves out other sessions, notices and rows hooks wrote", () => {
+  const queued = (prompt, kind, extra = {}) => L({ type: "attachment", attachment: { type: "queued_command", prompt, origin: { kind }, commandMode: "prompt", ...extra } });
+  const text = [
+    asst("did step one"), user("start with the parser"),
+    asst("did step two"), queued("no, keep the old flag name", "human"),
+    asst("did step three"), queued("peer words that are not the person", "peer", { isMeta: true }),
+    asst("did step four"), L({ type: "user", userType: "external", origin: { kind: "peer" }, message: { content: "another session said ship it" } }),
+    asst("did step five"), L({ type: "user", userType: "external", rowSource: "hook", message: { content: "a hook wrote this line" } }),
+    asst("did step six"), L({ type: "user", userType: "external", origin: { kind: "task-notification" }, message: { content: "the task finished fine" } }),
+    asst("did step seven"), user("good, now the tests"),
+  ].join("\n");
+  assert.deepEqual(pairs(text).map((p) => p.user), ["no, keep the old flag name", "good, now the tests"]);
+});
