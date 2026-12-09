@@ -15,9 +15,18 @@ import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
 
+// A message the person types while the agent works is kept as an attachment (queued_command, origin human), never as a
+// user row; another session's message (origin peer), a background notice, and a row a hook, the harness or a recording
+// wrote are not the person's (the ctxtree session's brief of 2026-12-08; shapes read from real transcripts first).
+const NOT_THE_PERSON = new Set(["hook", "harness", "recorded"]);
 function humanText(o) {
+  if (o && o.type === "attachment") {
+    const a = o.attachment;
+    return a && a.type === "queued_command" && !a.isMeta && a.origin && a.origin.kind === "human" && typeof a.prompt === "string" ? a.prompt : null;
+  }
   if (!o || o.type !== "user" || o.isMeta) return null;
   if (o.userType && o.userType !== "external") return null;
+  if ((o.origin && (o.origin.kind === "peer" || o.origin.kind === "task-notification")) || NOT_THE_PERSON.has(o.rowSource)) return null;
   const c = o.message && o.message.content;
   if (typeof c === "string") return c;
   if (Array.isArray(c)) {
