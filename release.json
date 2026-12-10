@@ -1,0 +1,49 @@
+{
+  "name": "reins",
+  "session": "sawbuck-public",
+  "remote": "origin",
+  "branch": "master",
+  "version": "node -p \"require('./engine/package.json').version\"",
+  "tag": "v{version}",
+  "ships": "cd engine && npm pack --dry-run 2>&1 | tail -40",
+  "way_back": [
+    "npm deprecate @sawbuck/reins@{version} \"released by mistake\" (a version on npm stays; this only warns)",
+    "the plugin: revert the release commit on master (an install or an update reads what master holds)"
+  ],
+  "again": "gh run rerun \"$(gh run list -R sawbuck-ai/reins --workflow publish.yml --branch v{version} --limit 1 --json databaseId -q '.[0].databaseId')\" --failed -R sawbuck-ai/reins",
+  "preflight": [
+    {
+      "what": "the tests",
+      "run": "cd engine && npm test"
+    },
+    {
+      "what": "CI passed for this commit on every system (ci.yml)",
+      "run": "test \"$(gh run list -R sawbuck-ai/reins --workflow ci.yml --commit \"$(git rev-parse HEAD)\" --json conclusion -q 'map(.conclusion) | (length > 0 and all(. == \"success\"))')\" = true",
+      "real_only": true
+    }
+  ],
+  "after": [
+    {
+      "what": "the publish workflow for v{version} ended in success",
+      "stops": true,
+      "run": "c=$(gh run list -R sawbuck-ai/reins --workflow publish.yml --branch v{version} --limit 1 --json conclusion -q '.[0].conclusion // \"\"'); [ \"$c\" = success ] && exit 0; [ -z \"$c\" ] && exit 75; echo \"the publish run ended: $c\"; exit 1"
+    },
+    {
+      "what": "npm serves {version}",
+      "run": "test \"$(npm view @sawbuck/reins@{version} version)\" = {version}"
+    },
+    {
+      "what": "GitHub serves the tag's code (the plugin marketplace reads master; the tag names the version)",
+      "run": "curl -fsSIL https://github.com/sawbuck-ai/reins/archive/refs/tags/v{version}.tar.gz > /dev/null"
+    }
+  ],
+  "after_minutes": 30,
+  "_notes": [
+    "One release for both of reins' packages, as the wave released them: the npm package @sawbuck/reins (engine/, its package.json's version, tag v{version}) and the Claude Code plugin sawbuck-reins (plugins/sawbuck-reins, its own version in .claude-plugin/marketplace.json and its plugin.json). The release commit moves the plugin's version by hand: an install or an update of the plugin reads what master holds, so merging a plugin change ships it.",
+    "The publish workflow (.github/workflows/publish.yml) needs npm's trusted publisher for @sawbuck/reins, set by the owner once: npm-trust.sh @sawbuck/reins sawbuck-ai/reins.",
+    "Written 2026-12-10 by the sawbuck-public session from `release-lane init` and logbook's release path."
+  ],
+  "versions": [
+    "engine/package.json"
+  ]
+}

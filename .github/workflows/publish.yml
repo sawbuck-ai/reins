@@ -1,0 +1,30 @@
+name: publish
+# A version tag (v1.2.3) publishes @sawbuck/reins (engine/) to npm. No token is stored anywhere: npm trusts this workflow
+# (trusted publishing), set up once at npmjs.com for this repository and this file's name. Made from logbook's, which
+# `release-lane init` drafted; the tag is pushed by the release lane, after the owner's yes.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]   # a version tag only: a moving tag must never start a publish
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      id-token: write  # what npm checks instead of a token
+      contents: read
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"   # npm 12 wants Node 22.22.2 or later, or 24.15 or later
+          registry-url: "https://registry.npmjs.org"
+      - name: The tag is the version in engine/package.json
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - name: Test
+        run: npm test --if-present
+      # npm pinned: an unpinned install in the job that publishes is code nobody read, run with the publishing identity.
+      - name: Publish on npm
+        run: npm install -g npm@12.2.3 && npm publish --provenance --access public
