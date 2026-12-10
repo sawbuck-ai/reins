@@ -38,6 +38,7 @@
     }
   ],
   "after_minutes": 30,
+  "sawbuck": "0.2.19",
   "_notes": [
     "One release for both of reins' packages, as the wave released them: the npm package @sawbuck/reins (engine/, its package.json's version, tag v{version}) and the Claude Code plugin sawbuck-reins (plugins/sawbuck-reins, its own version in .claude-plugin/marketplace.json and its plugin.json). The release commit moves the plugin's version by hand: an install or an update of the plugin reads what master holds, so merging a plugin change ships it.",
     "The publish workflow (.github/workflows/publish.yml) needs npm's trusted publisher for @sawbuck/reins, set by the owner once: npm-trust.sh @sawbuck/reins sawbuck-ai/reins.",
