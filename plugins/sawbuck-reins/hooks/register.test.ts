@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
-import { repeatedSteer } from './register'
+import { repeatedSteer, repeatText } from './register'
 
 // What the directory reads from this module, proven against the engine: every program
 // call is fixed text with no options object, and the one file the mod writes is at a
@@ -624,4 +624,9 @@ test('ten interruptions are not "said 10x": what repeats is only what the person
   expect(repeatedSteer([...stops, ...Array.from({ length: 3 }, (_, i) => ({ nudge: 'stopped: using the old API, use v2', axis: 'approach', session: `s${i}`, repo: 'r' }))])?.nudge).toBe('stopped: using the old API, use v2')
   // an old record of a stop with no axis is known by its label
   expect(repeatedSteer(Array.from({ length: 4 }, (_, i) => ({ nudge: 'stopped: running the tests', session: `s${i}`, repo: 'r' })))).toBe(null)
+})
+
+// the owner asked "what does said 6x mean that is weird too" (2026-12-08); the words he chose (chew C92, "Yes, as written")
+test('the band says what a repeated steer is and the step for it', async () => {
+  expect(repeatText({ n: 6, nudge: 'keep going' })).toBe('you said this 6 times: keep going · make it a rule? /sawbuck-reins:rules')
 })
