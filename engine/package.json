@@ -1,6 +1,6 @@
 {
   "name": "@sawbuck/reins",
-  "version": "0.4.5",
+  "version": "0.4.6",
   "description": "Sawbuck's steering: how much you steer your coding agent, turn by turn, read from your session transcript, with a pluggable model (Haiku, local ollama, any OpenAI-compatible). Sawbuck's check stays offline.",
   "type": "module",
   "license": "Apache-2.0",
