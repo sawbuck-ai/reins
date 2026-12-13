@@ -23,8 +23,8 @@ jobs:
           registry-url: "https://registry.npmjs.org"
       - name: The tag is the version in engine/package.json
         run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
-      - name: Test
-        run: npm test --if-present
+      # No tests here: CI ran them on this commit, and the release lane checks that before it pushes the tag. A test that
+      # ran first here could only fail after the tag, where nothing can be mended (sawbuck 0.4.0, 2026-12-13).
       # npm pinned: an unpinned install in the job that publishes is code nobody read, run with the publishing identity.
       - name: Publish on npm
         run: npm install -g npm@12.2.3 && npm publish --provenance --access public
