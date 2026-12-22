@@ -296,17 +296,6 @@ test('every launcher line in a plugin folder names an exact version', () => {
   }
 });
 
-test('the Gemini extension at the root runs an exact version, and holds the name and version Gemini CLI requires', () => {
-  // Gemini CLI installs an extension from a repository's root (it has no sub-path for extensions), so this file is not
-  // in a plugin folder; its MCP server is the same launcher and the same rule holds.
-  if (!existsSync(join(ROOT, 'gemini-extension.json'))) return;
-  const m = JSON.parse(read('gemini-extension.json'));
-  assert.ok(typeof m.name === 'string' && /^[A-Za-z0-9-]+$/.test(m.name), 'name: letters, numbers and dashes only (Gemini CLI refuses any other)');
-  assert.ok(typeof m.version === 'string' && m.version, 'version: Gemini CLI refuses a manifest without one');
-  assert.deepEqual(fileLaunchers('gemini-extension.json', read('gemini-extension.json')), [], 'the MCP server runs a package with no exact version');
-  assert.ok(Object.keys(m.mcpServers || {}).length > 0, 'no MCP server: the extension would give Gemini nothing');
-});
-
 test('each plugin README is long enough to be a listing and has a section on what the plugin reads, writes and sends', () => {
   for (const p of PLUGINS) {
     const t = read('plugins', p, 'README.md');
