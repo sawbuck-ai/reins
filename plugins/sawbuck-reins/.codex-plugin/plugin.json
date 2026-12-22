@@ -9,6 +9,16 @@
   "repository": "https://github.com/sawbuck-ai/reins",
   "license": "Apache-2.0",
   "skills": "./skills/",
+  "mcpServers": {
+    "sawbuck": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "sawbuck@0.4.6",
+        "mcp"
+      ]
+    }
+  },
   "interface": {
     "displayName": "Sawbuck",
     "shortDescription": "Verify wins, read your steering",
