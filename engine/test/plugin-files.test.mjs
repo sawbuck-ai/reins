@@ -245,6 +245,27 @@ export const looseLaunchers = (text) => {
   return out;
 };
 
+// An MCP server in JSON splits its launcher over two keys, `"command": "npx"` and `"args": ["-y", "sawbuck@X", "mcp"]`,
+// so a line on its own shows the launcher with no package. In a JSON file the rule reads each such server as the one
+// line it runs (command, then args), and every other string as a line of its own.
+export const fileLaunchers = (name, text) => {
+  if (!/\.json$/i.test(name)) return text.split('\n').flatMap((l, i) => looseLaunchers(l).map((x) => `${name}:${i + 1}: ${x}`));
+  const out = [];
+  const walk = (v, at) => {
+    if (typeof v === 'string') { out.push(...looseLaunchers(v).map((x) => `${name}: ${at}: ${x}`)); return; }
+    if (!v || typeof v !== 'object') return;
+    if (!Array.isArray(v) && typeof v.command === 'string') {
+      const line = [v.command, ...(Array.isArray(v.args) ? v.args : [])].join(' ');
+      out.push(...looseLaunchers(line).map((x) => `${name}: ${at}: ${x}`));
+      for (const [k, w] of Object.entries(v)) if (k !== 'command' && k !== 'args') walk(w, `${at}.${k}`);
+      return;
+    }
+    for (const [k, w] of Object.entries(v)) walk(w, Array.isArray(v) ? `${at}[${k}]` : `${at}.${k}`);
+  };
+  walk(JSON.parse(text), '$');
+  return out;
+};
+
 test('the launcher check tells a pinned line from a loose one', () => {
   const loose = (s) => assert.equal(looseLaunchers(s).length, 1, `should be loose: ${s}`);
   const fine = (s) => assert.deepEqual(looseLaunchers(s), [], `should be fine: ${s}`);
@@ -260,13 +281,30 @@ test('the launcher check tells a pinned line from a loose one', () => {
   fine('--allowed-tools "Bash(npx --fetch-retries=0 --fetch-timeout=10000 -y sawbuck@*)"');
   fine('assert.match(line, /npx -y sawbuck@\\d+\\.\\d+\\.\\d+ context/)');
   fine('`npm i -g sawbuck@latest` updates it.');
+  const server = (args) => JSON.stringify({ mcpServers: { sawbuck: { command: 'npx', args } } }, null, 2);
+  assert.deepEqual(fileLaunchers('m.json', server(['-y', 'sawbuck@0.4.6', 'mcp'])), [], 'a pinned MCP server in JSON is fine');
+  assert.equal(fileLaunchers('m.json', server(['-y', 'sawbuck', 'mcp'])).length, 1, 'an unpinned MCP server in JSON is loose');
+  assert.equal(fileLaunchers('m.json', server(['-y', 'sawbuck@latest', 'mcp'])).length, 1, 'an MCP server on @latest is loose');
+  assert.equal(fileLaunchers('m.json', JSON.stringify({ description: 'run npx -y sawbuck check' })).length, 1, 'a loose line in a JSON string is loose');
+  assert.equal(fileLaunchers('m.md', server(['-y', 'sawbuck@0.4.6', 'mcp'])).length, 1, 'outside JSON the line rule stands');
 });
 
 test('every launcher line in a plugin folder names an exact version', () => {
   for (const p of PLUGINS) {
-    const bad = folderFiles(p).filter((f) => !IMAGE.test(f)).flatMap((f) => read(f).split('\n').flatMap((l, i) => looseLaunchers(l).map((x) => `${f}:${i + 1}: ${x}`)));
+    const bad = folderFiles(p).filter((f) => !IMAGE.test(f)).flatMap((f) => fileLaunchers(f, read(f)));
     assert.deepEqual(bad, [], `these lines run a package with no exact version: the directory blocks them, and on a machine with an older copy they run that copy`);
   }
+});
+
+test('the Gemini extension at the root runs an exact version, and holds the name and version Gemini CLI requires', () => {
+  // Gemini CLI installs an extension from a repository's root (it has no sub-path for extensions), so this file is not
+  // in a plugin folder; its MCP server is the same launcher and the same rule holds.
+  if (!existsSync(join(ROOT, 'gemini-extension.json'))) return;
+  const m = JSON.parse(read('gemini-extension.json'));
+  assert.ok(typeof m.name === 'string' && /^[A-Za-z0-9-]+$/.test(m.name), 'name: letters, numbers and dashes only (Gemini CLI refuses any other)');
+  assert.ok(typeof m.version === 'string' && m.version, 'version: Gemini CLI refuses a manifest without one');
+  assert.deepEqual(fileLaunchers('gemini-extension.json', read('gemini-extension.json')), [], 'the MCP server runs a package with no exact version');
+  assert.ok(Object.keys(m.mcpServers || {}).length > 0, 'no MCP server: the extension would give Gemini nothing');
 });
 
 test('each plugin README is long enough to be a listing and has a section on what the plugin reads, writes and sends', () => {
