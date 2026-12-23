@@ -38,6 +38,9 @@ codex plugin add sawbuck-reins@sawbuck
 
 (`sawbuck` is the marketplace name, `sawbuck-reins` is the plugin.)
 
+In Codex the plugin also brings the check as an MCP tool, `check`: Codex can call it to test whether a passing result
+was earned in the source or gamed.
+
 ## What you get
 
 **Find the rules you never wrote down**
