@@ -9,6 +9,9 @@
   "repository": "https://github.com/sawbuck-ai/reins",
   "license": "Apache-2.0",
   "skills": "./skills/",
+  "hooks": {
+    "hooks": {}
+  },
   "mcpServers": {
     "sawbuck": {
       "command": "npx",
