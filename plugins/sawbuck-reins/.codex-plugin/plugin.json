@@ -17,7 +17,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "sawbuck@0.4.7",
+        "sawbuck@0.4.8",
         "mcp"
       ]
     }

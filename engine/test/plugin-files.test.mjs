@@ -305,18 +305,18 @@ test('the launcher check tells a pinned line from a loose one', () => {
   loose('npx --fetch-retries=0 --fetch-timeout=10000 -y sawbuck@^0.1.72 check');
   loose('uvx ruff check .');
   loose('the npx form its commands use');
-  fine('npx --fetch-retries=0 --fetch-timeout=10000 -y sawbuck@0.4.7 check');
+  fine('npx --fetch-retries=0 --fetch-timeout=10000 -y sawbuck@0.4.8 check');
   fine('`npx -y @sawbuck/reins@0.4.5 cues --append`');
   fine('a line for `npx` that names no version');
   fine('--allowed-tools "Bash(npx --fetch-retries=0 --fetch-timeout=10000 -y sawbuck@*)"');
   fine('assert.match(line, /npx -y sawbuck@\\d+\\.\\d+\\.\\d+ context/)');
   fine('`npm i -g sawbuck@latest` updates it.');
   const server = (args) => JSON.stringify({ mcpServers: { sawbuck: { command: 'npx', args } } }, null, 2);
-  assert.deepEqual(fileLaunchers('m.json', server(['-y', 'sawbuck@0.4.7', 'mcp'])), [], 'a pinned MCP server in JSON is fine');
+  assert.deepEqual(fileLaunchers('m.json', server(['-y', 'sawbuck@0.4.8', 'mcp'])), [], 'a pinned MCP server in JSON is fine');
   assert.equal(fileLaunchers('m.json', server(['-y', 'sawbuck', 'mcp'])).length, 1, 'an unpinned MCP server in JSON is loose');
   assert.equal(fileLaunchers('m.json', server(['-y', 'sawbuck@latest', 'mcp'])).length, 1, 'an MCP server on @latest is loose');
   assert.equal(fileLaunchers('m.json', JSON.stringify({ description: 'run npx -y sawbuck check' })).length, 1, 'a loose line in a JSON string is loose');
-  assert.equal(fileLaunchers('m.md', server(['-y', 'sawbuck@0.4.7', 'mcp'])).length, 1, 'outside JSON the line rule stands');
+  assert.equal(fileLaunchers('m.md', server(['-y', 'sawbuck@0.4.8', 'mcp'])).length, 1, 'outside JSON the line rule stands');
 });
 
 test('every launcher line in a plugin folder names an exact version', () => {
