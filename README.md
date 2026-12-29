@@ -29,7 +29,8 @@ an earlier Sawbuck. Those commands told npm not to look for new versions. Update
 again (for the commands-only edition, 0.1.11 or older: `claude plugin update sawbuck@sawbuck`). Or run
 `npx -y sawbuck@latest --version` once in a terminal.
 
-Codex (untested: the plugin installs, but it has not been run end to end; the line under the prompt and the slash commands are Claude Code only):
+Codex (one full run so far, on Codex 0.180.0 with approvals off: Codex called the check and reported an edited test as
+gamed; the line under the prompt and the slash commands are Claude Code only):
 
 ```
 codex plugin marketplace add sawbuck-ai/reins
@@ -39,7 +40,13 @@ codex plugin add sawbuck-reins@sawbuck
 (`sawbuck` is the marketplace name, `sawbuck-reins` is the plugin.)
 
 In Codex the plugin also brings the check as an MCP tool, `check`: Codex can call it to test whether a passing result
-was earned in the source or gamed.
+was earned in the source or gamed. Each call needs your approval, and `codex exec` cancels it because it can't ask. To
+approve the check for good, add this to `~/.codex/config.toml`:
+
+```toml
+[plugins."sawbuck-reins@sawbuck".mcp_servers.sawbuck.tools.check]
+approval_mode = "approve"
+```
 
 ## What you get
 
@@ -62,7 +69,7 @@ was earned in the source or gamed.
 - **One line under the prompt** (Claude Code): `sawbuck on`, the repo, how many it has caught, and your steering
   rate, read from the repo's local `.sawbuck/` record each turn. It never blocks a prompt.
 - **`/sawbuck-reins:status`** shows what it caught, the debt, and what you keep telling the agent.
-- **Two skills** (Claude Code, and Codex untested): `sawbuck-check`, verify that a win was earned in the source
+- **Two skills** (Claude Code and Codex; `reins-steering` is untested in Codex): `sawbuck-check`, verify that a win was earned in the source
   and not by editing a test, grader, or config; and `reins-steering`, read how much you have been
   steering the agent and the cues you keep giving, from your own local transcripts.
 
