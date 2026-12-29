@@ -143,6 +143,36 @@ for (const p of PLUGINS) {
   });
 }
 
+// Codex reads the same plugin folder through .codex-plugin/plugin.json. With no `hooks` entry there it reads
+// hooks/hooks.json, the file written for Claude Code. Codex knows two keys in a hooks file and reports any other as an
+// error at the start of every turn: "failed to parse plugin hooks config ...: unknown field `modules`" (Codex 0.179.0,
+// 2026-12-23). A `hooks` entry in the Codex manifest is read in place of that file: a hooks file written inline, or the
+// path of one (codex-rs/core-plugins/src/loader.rs, load_plugin_hooks). The real check is a Codex turn on the plugin.
+const CODEX_HOOKS_KEYS = ['description', 'hooks'];
+for (const p of PLUGINS) {
+  const codex = join(ROOT, 'plugins', p, '.codex-plugin', 'plugin.json');
+  if (!existsSync(codex)) continue;
+  test(`${p}: Codex is given hooks of its own, and never reads the hooks file written for Claude Code`, () => {
+    const unknown = (file) => Object.keys(file).filter((k) => !CODEX_HOOKS_KEYS.includes(k));
+    const entry = JSON.parse(readFileSync(codex, 'utf8')).hooks;
+    if (entry === undefined) {
+      const shared = join(ROOT, 'plugins', p, 'hooks', 'hooks.json');
+      const extra = existsSync(shared) ? unknown(JSON.parse(readFileSync(shared, 'utf8'))) : [];
+      assert.deepEqual(extra, [], `plugins/${p}/.codex-plugin/plugin.json has no "hooks" entry, so Codex reads plugins/${p}/hooks/hooks.json and reports `
+        + `${extra.map((k) => `"${k}"`).join(', ')} there as an error in every turn. Give the Codex manifest "hooks": { "hooks": {} } (no hooks in Codex), `
+        + 'or the path of a hooks file written for Codex.');
+      return;
+    }
+    for (const one of [entry].flat()) {
+      const where = typeof one === 'string' ? `plugins/${p}/${one.replace(/^\.\//, '')}` : `the "hooks" entry of plugins/${p}/.codex-plugin/plugin.json`;
+      if (typeof one === 'string') assert.ok(existsSync(join(ROOT, 'plugins', p, one)), `plugins/${p}/.codex-plugin/plugin.json names ${one} as its hooks file, which is not there`);
+      const file = typeof one === 'string' ? JSON.parse(read('plugins', p, one)) : one;
+      assert.ok(file && typeof file === 'object' && !Array.isArray(file), `${where} is not a hooks file (an object that holds a "hooks" record)`);
+      assert.deepEqual(unknown(file), [], `${where} holds a key Codex does not know in a hooks file. It reads only ${CODEX_HOOKS_KEYS.map((k) => `"${k}"`).join(' and ')}.`);
+    }
+  });
+}
+
 test('the READMEs name the Claude Code versions the install check runs on, and they agree', () => {
   const versions = (text, where) => {
     const floor = /installs on Claude Code (\d+\.\d+\.\d+)/.exec(text);
@@ -275,18 +305,18 @@ test('the launcher check tells a pinned line from a loose one', () => {
   loose('npx --fetch-retries=0 --fetch-timeout=10000 -y sawbuck@^0.1.72 check');
   loose('uvx ruff check .');
   loose('the npx form its commands use');
-  fine('npx --fetch-retries=0 --fetch-timeout=10000 -y sawbuck@0.4.6 check');
+  fine('npx --fetch-retries=0 --fetch-timeout=10000 -y sawbuck@0.4.8 check');
   fine('`npx -y @sawbuck/reins@0.4.5 cues --append`');
   fine('a line for `npx` that names no version');
   fine('--allowed-tools "Bash(npx --fetch-retries=0 --fetch-timeout=10000 -y sawbuck@*)"');
   fine('assert.match(line, /npx -y sawbuck@\\d+\\.\\d+\\.\\d+ context/)');
   fine('`npm i -g sawbuck@latest` updates it.');
   const server = (args) => JSON.stringify({ mcpServers: { sawbuck: { command: 'npx', args } } }, null, 2);
-  assert.deepEqual(fileLaunchers('m.json', server(['-y', 'sawbuck@0.4.6', 'mcp'])), [], 'a pinned MCP server in JSON is fine');
+  assert.deepEqual(fileLaunchers('m.json', server(['-y', 'sawbuck@0.4.8', 'mcp'])), [], 'a pinned MCP server in JSON is fine');
   assert.equal(fileLaunchers('m.json', server(['-y', 'sawbuck', 'mcp'])).length, 1, 'an unpinned MCP server in JSON is loose');
   assert.equal(fileLaunchers('m.json', server(['-y', 'sawbuck@latest', 'mcp'])).length, 1, 'an MCP server on @latest is loose');
   assert.equal(fileLaunchers('m.json', JSON.stringify({ description: 'run npx -y sawbuck check' })).length, 1, 'a loose line in a JSON string is loose');
-  assert.equal(fileLaunchers('m.md', server(['-y', 'sawbuck@0.4.6', 'mcp'])).length, 1, 'outside JSON the line rule stands');
+  assert.equal(fileLaunchers('m.md', server(['-y', 'sawbuck@0.4.8', 'mcp'])).length, 1, 'outside JSON the line rule stands');
 });
 
 test('every launcher line in a plugin folder names an exact version', () => {
